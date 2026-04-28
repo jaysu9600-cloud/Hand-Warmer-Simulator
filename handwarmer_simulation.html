@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>暖暖包實驗模擬系統</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep: #070a12;
+    --bg-panel: #0d1422;
+    --bg-card: #111827;
+    --bg-input: #1a2438;
+    --border: #1e3a5f;
+    --border-glow: #2a6090;
+    --accent-blue: #0ea5e9;
+    --accent-cyan: #06b6d4;
+    --accent-amber: #f59e0b;
+    --accent-red: #ef4444;
+    --accent-green: #10b981;
+    --accent-orange: #f97316;
+    --text-primary: #e2e8f0;
+    --text-secondary: #94a3b8;
+    --text-dim: #475569;
+    --glow-blue: 0 0 20px rgba(14,165,233,0.4);
+    --glow-amber: 0 0 20px rgba(245,158,11,0.4);
+    --glow-red: 0 0 20px rgba(239,68,68,0.5);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    font-family: 'Noto Sans TC', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(14,165,233,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(14,165,233,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .container { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 16px; }
+
+  /* HEADER */
+  header {
+    text-align: center;
+    padding: 24px 0 20px;
+    position: relative;
+  }
+  header::after {
+    content: '';
+    display: block;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent-blue), var(--accent-cyan), transparent);
+    margin-top: 20px;
+  }
+  .header-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--accent-cyan);
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    opacity: 0.8;
+  }
+  header h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(20px, 4vw, 36px);
+    font-weight: 900;
+    background: linear-gradient(135deg, #fff 0%, var(--accent-blue) 50%, var(--accent-cyan) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 2px;
+  }
+  .header-sub {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-top: 8px;
+    letter-spacing: 1px;
+  }
+  .reaction-formula {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--accent-amber);
+    margin-top: 10px;
+    opacity: 0.85;
+  }
+
+  /* STATUS BAR */
+  .status-bar {
+    display: flex;
+    gap: 12px;
+    margin: 14px 0;
+    flex-wrap: wrap;
+  }
+  .status-item {
+    flex: 1;
+    min-width: 130px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent-green);
+    box-shadow: 0 0 8px var(--accent-green);
+    animation: pulse 2s infinite;
+  }
+  .status-dot.warning { background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber); }
+  .status-dot.danger { background: var(--accent-red); box-shadow: 0 0 8px var(--accent-red); animation: pulse 0.8s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .status-label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; }
+  .status-val { font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600; color: var(--text-primary); }
+  .status-unit { font-size: 11px; color: var(--text-secondary); }
+
+  /* MAIN GRID */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 260px 1fr 260px;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  @media (max-width: 900px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  /* PANELS */
+  .panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+  }
+  .panel-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--accent-cyan);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel-title::before {
+    content: '';
+    width: 3px; height: 14px;
+    background: var(--accent-cyan);
+    border-radius: 2px;
+    box-shadow: 0 0 8px var(--accent-cyan);
+  }
+
+  /* CONTROL VARS */
+  .control-group { margin-bottom: 16px; }
+  .control-label {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .control-name { font-size: 12px; color: var(--text-secondary); }
+  .control-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--accent-blue);
+    font-weight: 600;
+  }
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%; height: 4px;
+    background: var(--bg-input);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent-blue);
+    box-shadow: 0 0 8px rgba(14,165,233,0.6);
+    cursor: pointer;
+    transition: transform 0.2s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+  .range-limits { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-dim); margin-top: 3px; }
+
+  /* LOCK TOGGLE */
+  .lock-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    cursor: pointer;
+  }
+  .toggle-switch {
+    width: 32px; height: 16px;
+    background: var(--border);
+    border-radius: 8px;
+    position: relative;
+    transition: background 0.3s;
+  }
+  .toggle-switch.locked { background: var(--accent-amber); }
+  .toggle-switch::after {
+    content: '';
+    position: absolute;
+    width: 12px; height: 12px;
+    background: white;
+    border-radius: 50%;
+    top: 2px; left: 2px;
+    transition: left 0.3s;
+  }
+  .toggle-switch.locked::after { left: 18px; }
+  .lock-label { font-size: 10px; color: var(--text-dim); }
+  .lock-label.locked { color: var(--accent-amber); }
+
+  /* CENTER VIZ */
+  .center-panel { display: flex; flex-direction: column; gap: 14px; }
+  .viz-row { display: flex; gap: 14px; }
+
+  /* THERMOMETER */
+  .thermometer-wrap {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    min-width: 100px;
+  }
+  .thermo-label { font-size: 11px; color: var(--text-secondary); letter-spacing: 1px; }
+  .thermo-outer {
+    width: 36px;
+    height: 200px;
+    background: var(--bg-input);
+    border-radius: 18px;
+    position: relative;
+    border: 2px solid var(--border);
+    overflow: hidden;
+  }
+  .thermo-fill {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    border-radius: 18px;
+    transition: height 0.5s ease, background 0.5s ease;
+    background: linear-gradient(to top, #ef4444, #f59e0b, #fbbf24);
+  }
+  .thermo-bulb {
+    width: 50px; height: 50px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ff6b6b, #ef4444);
+    border: 3px solid var(--border);
+    position: relative;
+    box-shadow: 0 0 20px rgba(239,68,68,0.4);
+    transition: box-shadow 0.5s;
+  }
+  .thermo-temp {
+    font-family: 'Orbitron', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent-red);
+    text-shadow: 0 0 10px rgba(239,68,68,0.5);
+    transition: color 0.5s;
+  }
+  .thermo-ticks {
+    position: absolute;
+    top: 0; right: -28px;
+    height: 200px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 4px 0;
+  }
+  .tick { display: flex; align-items: center; gap: 4px; }
+  .tick-line { width: 8px; height: 1px; background: var(--text-dim); }
+  .tick-val { font-size: 9px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; white-space: nowrap; }
+
+  /* CHART */
+  .chart-panel {
+    flex: 1;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+  }
+  .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .chart-title { font-size: 12px; color: var(--text-secondary); }
+  .chart-legend { display: flex; gap: 10px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--text-dim); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+  canvas#tempChart { width: 100% !important; border-radius: 8px; }
+
+  /* CONCENTRATION PANEL */
+  .conc-display {
+    text-align: center;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .conc-display::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, rgba(14,165,233,0.08), transparent 70%);
+  }
+  .conc-big {
+    font-family: 'Orbitron', monospace;
+    font-size: 42px;
+    font-weight: 900;
+    line-height: 1;
+    color: var(--accent-cyan);
+    text-shadow: 0 0 20px rgba(6,182,212,0.5);
+    transition: color 0.3s;
+  }
+  .conc-unit { font-size: 14px; color: var(--text-secondary); margin-top: 4px; }
+  .conc-slider {
+    margin: 12px 0;
+  }
+  .conc-slider input[type=range]::-webkit-slider-thumb {
+    background: var(--accent-cyan);
+    box-shadow: 0 0 12px rgba(6,182,212,0.7);
+  }
+  .conc-marks {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+  }
+  .conc-mark {
+    font-size: 10px;
+    color: var(--text-dim);
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 4px;
+    transition: all 0.2s;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .conc-mark:hover, .conc-mark.active {
+    color: var(--accent-cyan);
+    background: rgba(6,182,212,0.1);
+  }
+
+  /* METRICS */
+  .metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .metric-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+    transition: border-color 0.3s;
+  }
+  .metric-box:hover { border-color: var(--border-glow); }
+  .metric-icon { font-size: 18px; margin-bottom: 4px; }
+  .metric-val {
+    font-family: 'Orbitron', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-primary);
+    transition: color 0.5s;
+  }
+  .metric-name { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+
+  /* BUTTONS */
+  .btn-row { display: flex; gap: 8px; margin-top: 14px; }
+  .btn {
+    flex: 1;
+    padding: 10px;
+    border: 1px solid;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: 'Orbitron', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    transition: all 0.2s;
+    background: transparent;
+  }
+  .btn-run {
+    border-color: var(--accent-green);
+    color: var(--accent-green);
+  }
+  .btn-run:hover, .btn-run.active {
+    background: rgba(16,185,129,0.15);
+    box-shadow: 0 0 20px rgba(16,185,129,0.3);
+  }
+  .btn-run.running {
+    background: rgba(16,185,129,0.2);
+    color: var(--accent-green);
+    animation: runpulse 1s infinite;
+  }
+  @keyframes runpulse { 0%,100%{box-shadow:0 0 10px rgba(16,185,129,0.3)} 50%{box-shadow:0 0 30px rgba(16,185,129,0.6)} }
+  .btn-reset {
+    border-color: var(--accent-amber);
+    color: var(--accent-amber);
+  }
+  .btn-reset:hover { background: rgba(245,158,11,0.15); box-shadow: var(--glow-amber); }
+  .btn-record {
+    border-color: var(--accent-blue);
+    color: var(--accent-blue);
+  }
+  .btn-record:hover { background: rgba(14,165,233,0.15); box-shadow: var(--glow-blue); }
+
+  /* DATA TABLE */
+  .data-panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+  }
+  .data-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .record-count {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--accent-cyan);
+    background: rgba(6,182,212,0.1);
+    border: 1px solid rgba(6,182,212,0.3);
+    padding: 3px 10px;
+    border-radius: 20px;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  tbody td {
+    padding: 9px 12px;
+    font-size: 13px;
+    border-bottom: 1px solid rgba(30,58,95,0.5);
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-secondary);
+    transition: background 0.2s;
+  }
+  tbody tr:hover td { background: rgba(14,165,233,0.04); color: var(--text-primary); }
+  tbody tr:last-child td { border-bottom: none; }
+  .td-conc { color: var(--accent-cyan) !important; font-weight: 600; }
+  .td-temp { color: var(--accent-red) !important; font-weight: 600; }
+  .td-delta { color: var(--accent-amber) !important; font-weight: 600; }
+  .td-bar { padding: 4px 12px !important; }
+  .bar-fill {
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--accent-blue), var(--accent-cyan));
+    transition: width 0.5s ease;
+  }
+  .empty-state {
+    text-align: center;
+    padding: 30px;
+    color: var(--text-dim);
+    font-size: 13px;
+  }
+
+  /* PHASE INDICATOR */
+  .phase-display {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+  }
+  .phase-icon { font-size: 20px; }
+  .phase-text { flex: 1; }
+  .phase-name { font-size: 12px; font-weight: 600; color: var(--text-primary); }
+  .phase-desc { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+  .phase-progress {
+    width: 60px;
+    height: 4px;
+    background: var(--bg-input);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .phase-bar {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--accent-green);
+    transition: width 0.3s;
+  }
+
+  /* TOOLTIP */
+  .info-tip {
+    display: inline-block;
+    width: 14px; height: 14px;
+    background: var(--border);
+    border-radius: 50%;
+    text-align: center;
+    line-height: 14px;
+    font-size: 10px;
+    color: var(--text-dim);
+    cursor: help;
+    margin-left: 4px;
+    position: relative;
+  }
+  .info-tip:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    left: 18px; top: -4px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 11px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    z-index: 10;
+    width: 180px;
+    white-space: normal;
+    line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HEADER -->
+  <header>
+    <div class="header-badge">科學實驗模擬系統 v2.4</div>
+    <h1>暖暖包氧化反應實驗</h1>
+    <div class="header-sub">鐵粉氧化放熱反應 — 鹽水濃度對升溫效果之探討</div>
+    <div class="reaction-formula">4Fe + 3O₂ + 6H₂O → 4Fe(OH)₃ → 2Fe₂O₃·3H₂O + 熱能</div>
+  </header>
+
+  <!-- STATUS BAR -->
+  <div class="status-bar">
+    <div class="status-item">
+      <div class="status-dot" id="statusDot"></div>
+      <div>
+        <div class="status-label">系統狀態</div>
+        <div class="status-val" id="statusText">待機</div>
+      </div>
+    </div>
+    <div class="status-item">
+      <div>
+        <div class="status-label">當前溫度</div>
+        <div><span class="status-val" id="statusTemp">25.0</span> <span class="status-unit">°C</span></div>
+      </div>
+    </div>
+    <div class="status-item">
+      <div>
+        <div class="status-label">反應時間</div>
+        <div><span class="status-val" id="statusTime">0</span> <span class="status-unit">min</span></div>
+      </div>
+    </div>
+    <div class="status-item">
+      <div>
+        <div class="status-label">鹽水濃度</div>
+        <div><span class="status-val" id="statusConc">0</span> <span class="status-unit">%</span></div>
+      </div>
+    </div>
+    <div class="status-item">
+      <div>
+        <div class="status-label">升溫幅度</div>
+        <div><span class="status-val" id="statusDelta">0.0</span> <span class="status-unit">°C ↑</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="main-grid">
+
+    <!-- LEFT: CONTROLLED VARIABLES -->
+    <div class="panel">
+      <div class="panel-title">控制變因</div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span class="control-name">鐵粉質量 <span class="info-tip" data-tip="保持固定，確保每次實驗鐵粉量相同">i</span></span>
+          <span class="control-value" id="ironVal">10 g</span>
+        </div>
+        <input type="range" id="ironSlider" min="5" max="20" value="10" step="1" disabled>
+        <div class="range-limits"><span>5g</span><span>20g</span></div>
+        <label class="lock-toggle" onclick="toggleLock('ironSlider','ironLock','ironLockLabel')">
+          <div class="toggle-switch locked" id="ironLock"></div>
+          <span class="lock-label locked" id="ironLockLabel">🔒 已鎖定（控制變因）</span>
+        </label>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span class="control-name">活性碳用量 <span class="info-tip" data-tip="作為催化劑增大接觸面積，保持固定量">i</span></span>
+          <span class="control-value" id="carbonVal">3 g</span>
+        </div>
+        <input type="range" id="carbonSlider" min="1" max="8" value="3" step="0.5" disabled>
+        <div class="range-limits"><span>1g</span><span>8g</span></div>
+        <label class="lock-toggle" onclick="toggleLock('carbonSlider','carbonLock','carbonLockLabel')">
+          <div class="toggle-switch locked" id="carbonLock"></div>
+          <span class="lock-label locked" id="carbonLockLabel">🔒 已鎖定（控制變因）</span>
+        </label>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span class="control-name">初始室溫 <span class="info-tip" data-tip="實驗開始前的環境溫度，保持固定">i</span></span>
+          <span class="control-value" id="tempVal">25 °C</span>
+        </div>
+        <input type="range" id="tempSlider" min="15" max="35" value="25" step="1" disabled>
+        <div class="range-limits"><span>15°C</span><span>35°C</span></div>
+        <label class="lock-toggle" onclick="toggleLock('tempSlider','tempLock','tempLockLabel')">
+          <div class="toggle-switch locked" id="tempLock"></div>
+          <span class="lock-label locked" id="tempLockLabel">🔒 已鎖定（控制變因）</span>
+        </label>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span class="control-name">鹽水用量 <span class="info-tip" data-tip="每次實驗加入的鹽水體積固定，只改變濃度">i</span></span>
+          <span class="control-value" id="volVal">3 mL</span>
+        </div>
+        <input type="range" id="volSlider" min="1" max="8" value="3" step="0.5" disabled>
+        <div class="range-limits"><span>1mL</span><span>8mL</span></div>
+        <label class="lock-toggle" onclick="toggleLock('volSlider','volLock','volLockLabel')">
+          <div class="toggle-switch locked" id="volLock"></div>
+          <span class="lock-label locked" id="volLockLabel">🔒 已鎖定（控制變因）</span>
+        </label>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span class="control-name">透氣面積比例 <span class="info-tip" data-tip="暖暖包透氣孔面積決定氧氣供應量">i</span></span>
+          <span class="control-value" id="areaVal">50 %</span>
+        </div>
+        <input type="range" id="areaSlider" min="10" max="100" value="50" step="5" disabled>
+        <div class="range-limits"><span>10%</span><span>100%</span></div>
+        <label class="lock-toggle" onclick="toggleLock('areaSlider','areaLock','areaLockLabel')">
+          <div class="toggle-switch locked" id="areaLock"></div>
+          <span class="lock-label locked" id="areaLockLabel">🔒 已鎖定（控制變因）</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- CENTER: VISUALIZATION -->
+    <div class="center-panel">
+      <!-- Phase + Thermometer + Chart Row -->
+      <div style="display:flex;gap:14px;">
+        <!-- Thermometer -->
+        <div class="thermometer-wrap">
+          <div class="thermo-label">溫度計</div>
+          <div style="position:relative;">
+            <div class="thermo-outer">
+              <div class="thermo-fill" id="thermoFill" style="height:10%"></div>
+            </div>
+            <div class="thermo-ticks">
+              <div class="tick"><div class="tick-line"></div><div class="tick-val">80°</div></div>
+              <div class="tick"><div class="tick-line"></div><div class="tick-val">70°</div></div>
+              <div class="tick"><div class="tick-line"></div><div class="tick-val">60°</div></div>
+              <div class="tick"><div class="tick-line"></div><div class="tick-val">50°</div></div>
+              <div class="tick"><div class="tick-line"></div><div class="tick-val">40°</div></div>
+              <div class="tick"><div class="tick-line"></div><div class="tick-val">30°</div></div>
+              <div class="tick"><div class="tick-line"></div><div class="tick-val">20°</div></div>
+            </div>
+          </div>
+          <div class="thermo-bulb" id="thermoBulb"></div>
+          <div class="thermo-temp" id="thermoTemp">25.0°C</div>
+        </div>
+
+        <!-- Chart -->
+        <div class="chart-panel" style="flex:1;">
+          <div class="chart-header">
+            <div class="chart-title">溫度 vs 時間曲線</div>
+            <div class="chart-legend">
+              <div class="legend-item">
+                <div class="legend-dot" style="background:var(--accent-red)"></div>
+                <span>當前實驗</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-dot" style="background:var(--accent-blue);opacity:0.5"></div>
+                <span>對照組(0%)</span>
+              </div>
+            </div>
+          </div>
+          <canvas id="tempChart" height="200"></canvas>
+        </div>
+      </div>
+
+      <!-- Phase Indicators -->
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+        <div class="phase-display" id="phase1">
+          <div class="phase-icon">🧪</div>
+          <div class="phase-text">
+            <div class="phase-name">加熱初期</div>
+            <div class="phase-desc" id="phase1desc">等待啟動</div>
+          </div>
+          <div class="phase-progress"><div class="phase-bar" id="phase1bar" style="width:0%"></div></div>
+        </div>
+        <div class="phase-display" id="phase2">
+          <div class="phase-icon">🔥</div>
+          <div class="phase-text">
+            <div class="phase-name">高峰放熱</div>
+            <div class="phase-desc" id="phase2desc">等待啟動</div>
+          </div>
+          <div class="phase-progress"><div class="phase-bar" id="phase2bar" style="width:0%;background:var(--accent-amber)"></div></div>
+        </div>
+        <div class="phase-display" id="phase3">
+          <div class="phase-icon">❄️</div>
+          <div class="phase-text">
+            <div class="phase-name">緩慢冷卻</div>
+            <div class="phase-desc" id="phase3desc">等待啟動</div>
+          </div>
+          <div class="phase-progress"><div class="phase-bar" id="phase3bar" style="width:0%;background:var(--accent-blue)"></div></div>
+        </div>
+      </div>
+
+      <!-- Metrics -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">
+        <div class="metric-box">
+          <div class="metric-icon">🌡️</div>
+          <div class="metric-val" id="metricMax" style="color:var(--accent-red)">—</div>
+          <div class="metric-name">峰值溫度 (°C)</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-icon">⬆️</div>
+          <div class="metric-val" id="metricDelta" style="color:var(--accent-amber)">—</div>
+          <div class="metric-name">最大升溫 (°C)</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-icon">⚡</div>
+          <div class="metric-val" id="metricRate" style="color:var(--accent-cyan)">—</div>
+          <div class="metric-name">升溫速率 (°C/min)</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-icon">⏱️</div>
+          <div class="metric-val" id="metricPeak" style="color:var(--accent-green)">—</div>
+          <div class="metric-name">峰值時間 (min)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: MANIPULATED VARIABLE -->
+    <div class="panel">
+      <div class="panel-title">操縱變因</div>
+
+      <div class="conc-display">
+        <div style="font-size:11px;color:var(--text-dim);letter-spacing:1px;margin-bottom:8px;">NaCl 鹽水濃度</div>
+        <div class="conc-big" id="concBig">0</div>
+        <div class="conc-unit">% (w/v)</div>
+      </div>
+
+      <div class="conc-slider">
+        <input type="range" id="concSlider" min="0" max="30" value="0" step="1"
+          oninput="updateConcentration(this.value)"
+          style="width:100%;height:4px;">
+        <div class="range-limits"><span>0%</span><span style="color:var(--accent-amber)">最佳區間</span><span>30%</span></div>
+      </div>
+
+      <div class="conc-marks">
+        <span class="conc-mark" onclick="setConc(0)">0%</span>
+        <span class="conc-mark" onclick="setConc(5)">5%</span>
+        <span class="conc-mark" onclick="setConc(10)">10%</span>
+        <span class="conc-mark" onclick="setConc(15)">15%</span>
+        <span class="conc-mark" onclick="setConc(20)">20%</span>
+        <span class="conc-mark" onclick="setConc(25)">25%</span>
+        <span class="conc-mark" onclick="setConc(30)">30%</span>
+      </div>
+
+      <div style="margin:14px 0;">
+        <div style="font-size:11px;color:var(--text-secondary);margin-bottom:8px;">預測效果評估</div>
+        <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:12px;">
+          <div id="effectBar" style="height:8px;background:linear-gradient(90deg,var(--accent-blue),var(--accent-cyan));border-radius:4px;width:0%;transition:width 0.5s,background 0.5s;"></div>
+          <div style="display:flex;justify-content:space-between;margin-top:6px;">
+            <span style="font-size:10px;color:var(--text-dim)">催化效果</span>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent-cyan);" id="effectPct">0%</span>
+          </div>
+        </div>
+        <div id="effectNote" style="font-size:11px;color:var(--text-dim);margin-top:8px;line-height:1.5;">
+          加入 NaCl 作為電解質，提供 Cl⁻ 和 Na⁺ 加速鐵粉氧化的電化學腐蝕反應。
+        </div>
+      </div>
+
+      <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px;">
+        <div style="font-size:11px;color:var(--text-dim);margin-bottom:8px;">預估峰值溫度</div>
+        <div style="font-family:'Orbitron',monospace;font-size:28px;font-weight:700;color:var(--accent-amber);text-align:center;" id="predTemp">25.0 °C</div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-run" id="runBtn" onclick="startExperiment()">▶ 開始</button>
+        <button class="btn btn-reset" onclick="resetExperiment()">↺ 重置</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-record" onclick="recordResult()">+ 記錄</button>
+      </div>
+
+      <!-- Variable summary -->
+      <div style="margin-top:12px;background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:12px;">
+        <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">應變變因</div>
+        <div style="font-size:11px;color:var(--text-secondary);line-height:1.7;">
+          ✦ 最高溫度 (°C)<br>
+          ✦ 升溫幅度 ΔT (°C)<br>
+          ✦ 升溫速率 (°C/min)<br>
+          ✦ 達峰值時間 (min)
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DATA TABLE -->
+  <div class="data-panel">
+    <div class="data-header">
+      <div class="panel-title" style="margin-bottom:0">實驗紀錄</div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span class="record-count" id="recordCount">0 筆</span>
+        <button class="btn btn-reset" style="padding:6px 12px;font-size:9px;" onclick="clearRecords()">清除全部</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto;">
+      <table id="dataTable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>鹽水濃度 (%)</th>
+            <th>鐵粉 (g)</th>
+            <th>初始溫度 (°C)</th>
+            <th>峰值溫度 (°C)</th>
+            <th>升溫幅度 ΔT (°C)</th>
+            <th>升溫速率 (°C/min)</th>
+            <th>峰值時間 (min)</th>
+            <th>相對效果</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <tr><td colspan="9" class="empty-state">尚無實驗記錄，請設定鹽水濃度後點擊「記錄」</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── SIMULATION DATA MODEL ───────────────────────────────
+// Based on real hand warmer oxidation chemistry
+// NaCl acts as electrolyte to accelerate electrochemical corrosion of Fe
+
+const SIM = {
+  baseTemp: 25,
+  concSlider: 0,
+  currentTemp: 25,
+  maxTemp: 25,
+  running: false,
+  timer: null,
+  elapsed: 0,        // seconds
+  tempHistory: [],
+  refHistory: [],    // 0% reference
+  records: [],
+  peakReached: false,
+  peakTime: 0,
+};
+
+// Predict max temperature based on concentration
+function predictMaxTemp(conc, ironMass, initTemp, areaRatio) {
+  // Empirical model from hand warmer experiments:
+  // 0% → minimal reaction (just ~3°C rise from air alone)
+  // 5% → moderate (~20°C rise)
+  // 10% → good (~30°C rise)  
+  // 15% → near optimal (~35°C rise)
+  // 20% → slightly diminishing (~37°C rise)
+  // 25% → high salt reduces O2 solubility, slightly worse
+  // 30% → too salty, further reduction
+  
+  const ironFactor = ironMass / 10;       // normalized to 10g
+  const areaFactor = areaRatio / 50;     // normalized to 50%
+  
+  let rise;
+  if (conc === 0)       rise = 3;
+  else if (conc <= 5)   rise = 3 + (conc/5) * 18;
+  else if (conc <= 10)  rise = 21 + ((conc-5)/5) * 10;
+  else if (conc <= 15)  rise = 31 + ((conc-10)/5) * 5;
+  else if (conc <= 20)  rise = 36 + ((conc-15)/5) * 2;
+  else if (conc <= 25)  rise = 38 - ((conc-20)/5) * 2;
+  else                  rise = 36 - ((conc-25)/5) * 4;
+  
+  rise = rise * ironFactor * Math.sqrt(areaFactor);
+  return initTemp + Math.max(1, rise);
+}
+
+// Get peak time in minutes
+function predictPeakTime(conc) {
+  if (conc === 0) return 45;
+  if (conc <= 5)  return 35;
+  if (conc <= 10) return 20;
+  if (conc <= 15) return 14;
+  if (conc <= 20) return 12;
+  if (conc <= 25) return 11;
+  return 10;
+}
+
+// Get rise rate °C/min
+function getRiseRate(conc, maxRise, peakTime) {
+  return (maxRise / peakTime).toFixed(2);
+}
+
+// Temperature curve: logistic rise then exponential decay
+function tempAtTime(t, initTemp, maxTemp, peakTime) {
+  const rise = maxTemp - initTemp;
+  const k = 5 / peakTime; // steepness
+  const tPeak = peakTime;
+  
+  if (t <= tPeak) {
+    // Logistic rise
+    const val = initTemp + rise * (1 / (1 + Math.exp(-k * (t - tPeak * 0.5))));
+    return Math.min(val, maxTemp);
+  } else {
+    // Exponential decay back toward room temp
+    const decayRate = 0.015;
+    const overshoot = maxTemp - initTemp;
+    return initTemp + overshoot * Math.exp(-decayRate * (t - tPeak));
+  }
+}
+
+// ─── STATE ───────────────────────────────────────────────
+let concVal = 0;
+let chart = null;
+let chartCtx = null;
+
+// ─── INIT CHART ──────────────────────────────────────────
+function initChart() {
+  const canvas = document.getElementById('tempChart');
+  chartCtx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth * window.devicePixelRatio;
+  canvas.height = 200 * window.devicePixelRatio;
+  canvas.style.width = '100%';
+  canvas.style.height = '200px';
+  chartCtx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  drawChart();
+}
+
+function drawChart() {
+  const canvas = document.getElementById('tempChart');
+  const w = canvas.offsetWidth;
+  const h = 200;
+  const ctx = chartCtx;
+  
+  ctx.clearRect(0, 0, w, h);
+  
+  // Background
+  ctx.fillStyle = '#0d1422';
+  ctx.fillRect(0, 0, w, h);
+  
+  const pad = { top: 15, right: 15, bottom: 35, left: 45 };
+  const cw = w - pad.left - pad.right;
+  const ch = h - pad.top - pad.bottom;
+  
+  const initTemp = parseInt(document.getElementById('tempSlider').value);
+  const maxTemp = predictMaxTemp(concVal, parseInt(document.getElementById('ironSlider').value), initTemp, parseInt(document.getElementById('areaSlider').value));
+  
+  const tMax = 60; // minutes
+  const tempMin = Math.max(10, initTemp - 5);
+  const tempMax = Math.max(80, maxTemp + 5);
+  
+  // Grid lines
+  ctx.strokeStyle = 'rgba(30,58,95,0.6)';
+  ctx.lineWidth = 0.5;
+  ctx.setLineDash([4, 4]);
+  
+  const tempSteps = [20,30,40,50,60,70,80];
+  tempSteps.forEach(t => {
+    const y = pad.top + ch - ((t - tempMin) / (tempMax - tempMin)) * ch;
+    if (y >= pad.top && y <= pad.top + ch) {
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(pad.left + cw, y);
+      ctx.stroke();
+      ctx.fillStyle = '#475569';
+      ctx.font = '10px JetBrains Mono';
+      ctx.textAlign = 'right';
+      ctx.fillText(t + '°', pad.left - 6, y + 3);
+    }
+  });
+  
+  const timeSteps = [0, 10, 20, 30, 40, 50, 60];
+  timeSteps.forEach(t => {
+    const x = pad.left + (t / tMax) * cw;
+    ctx.beginPath();
+    ctx.moveTo(x, pad.top);
+    ctx.lineTo(x, pad.top + ch);
+    ctx.stroke();
+    ctx.fillStyle = '#475569';
+    ctx.font = '10px JetBrains Mono';
+    ctx.textAlign = 'center';
+    ctx.fillText(t, x, pad.top + ch + 16);
+  });
+  ctx.setLineDash([]);
+  
+  // Axis labels
+  ctx.fillStyle = '#64748b';
+  ctx.font = '10px Noto Sans TC';
+  ctx.textAlign = 'center';
+  ctx.fillText('時間 (min)', pad.left + cw/2, h - 5);
+  
+  ctx.save();
+  ctx.translate(12, pad.top + ch/2);
+  ctx.rotate(-Math.PI/2);
+  ctx.fillText('溫度 (°C)', 0, 0);
+  ctx.restore();
+  
+  // Draw reference curve (0% NaCl)
+  ctx.strokeStyle = 'rgba(14,165,233,0.3)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 4]);
+  const refMax = predictMaxTemp(0, parseInt(document.getElementById('ironSlider').value), initTemp, parseInt(document.getElementById('areaSlider').value));
+  const refPeak = predictPeakTime(0);
+  ctx.beginPath();
+  for (let t = 0; t <= tMax; t += 0.5) {
+    const temp = tempAtTime(t, initTemp, refMax, refPeak);
+    const x = pad.left + (t / tMax) * cw;
+    const y = pad.top + ch - ((temp - tempMin) / (tempMax - tempMin)) * ch;
+    t === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+  
+  // Draw full predicted curve (faded)
+  if (concVal > 0) {
+    const peakT = predictPeakTime(concVal);
+    ctx.strokeStyle = 'rgba(239,68,68,0.2)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let t = 0; t <= tMax; t += 0.5) {
+      const temp = tempAtTime(t, initTemp, maxTemp, peakT);
+      const x = pad.left + (t / tMax) * cw;
+      const y = pad.top + ch - ((temp - tempMin) / (tempMax - tempMin)) * ch;
+      t === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  
+  // Draw actual history
+  if (SIM.tempHistory.length > 1) {
+    const grad = ctx.createLinearGradient(pad.left, 0, pad.left + cw, 0);
+    grad.addColorStop(0, '#f59e0b');
+    grad.addColorStop(1, '#ef4444');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    SIM.tempHistory.forEach((pt, i) => {
+      const x = pad.left + ((pt.t/60) / tMax) * cw;
+      const y = pad.top + ch - ((pt.temp - tempMin) / (tempMax - tempMin)) * ch;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    
+    // Glow
+    ctx.shadowColor = '#ef4444';
+    ctx.shadowBlur = 8;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    
+    // Current point dot
+    const last = SIM.tempHistory[SIM.tempHistory.length - 1];
+    const lx = pad.left + ((last.t/60) / tMax) * cw;
+    const ly = pad.top + ch - ((last.temp - tempMin) / (tempMax - tempMin)) * ch;
+    ctx.beginPath();
+    ctx.arc(lx, ly, 5, 0, Math.PI*2);
+    ctx.fillStyle = '#ef4444';
+    ctx.shadowColor = '#ef4444';
+    ctx.shadowBlur = 10;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+}
+
+// ─── CONCENTRATION UPDATE ────────────────────────────────
+function updateConcentration(val) {
+  concVal = parseInt(val);
+  document.getElementById('concBig').textContent = concVal;
+  document.getElementById('statusConc').textContent = concVal;
+  
+  const initTemp = parseInt(document.getElementById('tempSlider').value);
+  const maxT = predictMaxTemp(concVal, parseInt(document.getElementById('ironSlider').value), initTemp, parseInt(document.getElementById('areaSlider').value));
+  document.getElementById('predTemp').textContent = maxT.toFixed(1) + ' °C';
+  
+  // Effect bar
+  const maxRise = predictMaxTemp(30, 10, 25, 50) - 25;
+  const thisRise = maxT - initTemp;
+  const pct = Math.min(100, Math.round((thisRise / maxRise) * 100));
+  const effBar = document.getElementById('effectBar');
+  effBar.style.width = pct + '%';
+  if (pct < 40) effBar.style.background = 'linear-gradient(90deg,#475569,#64748b)';
+  else if (pct < 70) effBar.style.background = 'linear-gradient(90deg,var(--accent-blue),var(--accent-cyan))';
+  else effBar.style.background = 'linear-gradient(90deg,var(--accent-amber),var(--accent-red))';
+  document.getElementById('effectPct').textContent = pct + '%';
+  
+  // Effect note
+  const notes = {
+    0: 'NaCl 濃度為 0%，鐵粉只透過空氣中的 O₂ 緩慢氧化，升溫效果極低。',
+    5: '低濃度電解質 (5%) 開始加速腐蝕，提供少量 Cl⁻ 離子催化氧化。',
+    10: '中等濃度，電化學腐蝕明顯加速，升溫效果顯著提升。',
+    15: '接近最佳濃度，Cl⁻ 離子充足，峰值升溫效果最佳 (~35°C)。',
+    20: '略超過最佳點，效果稍微下降但差異不大。',
+    25: '高濃度 NaCl 降低溶液中 O₂ 溶解度，反應速率略下降。',
+    30: '過高濃度，O₂ 溶解度明顯降低，且離子強度過高反而抑制反應。',
+  };
+  const closest = [0,5,10,15,20,25,30].reduce((a,b) => Math.abs(b-concVal) < Math.abs(a-concVal) ? b : a);
+  document.getElementById('effectNote').textContent = notes[closest] || notes[0];
+  
+  // Color of big display
+  const colors = ['#06b6d4','#0ea5e9','#10b981','#f59e0b','#f97316','#ef4444','#dc2626'];
+  const ci = Math.min(6, Math.floor(concVal / 5));
+  document.getElementById('concBig').style.color = colors[ci];
+  
+  // Update marks
+  document.querySelectorAll('.conc-mark').forEach(m => {
+    m.classList.toggle('active', parseInt(m.textContent) === concVal);
+  });
+  
+  drawChart();
+}
+
+function setConc(val) {
+  document.getElementById('concSlider').value = val;
+  updateConcentration(val);
+}
+
+// ─── CONTROL VARS ────────────────────────────────────────
+function toggleLock(sliderId, lockId, labelId) {
+  const slider = document.getElementById(sliderId);
+  const lock = document.getElementById(lockId);
+  const label = document.getElementById(labelId);
+  const isLocked = lock.classList.contains('locked');
+  
+  lock.classList.toggle('locked', !isLocked);
+  label.classList.toggle('locked', !isLocked);
+  slider.disabled = !isLocked;
+  label.textContent = isLocked ? '🔓 已解鎖（可調整）' : '🔒 已鎖定（控制變因）';
+}
+
+document.getElementById('ironSlider').addEventListener('input', function() {
+  document.getElementById('ironVal').textContent = this.value + ' g';
+  updateConcentration(concVal);
+});
+document.getElementById('carbonSlider').addEventListener('input', function() {
+  document.getElementById('carbonVal').textContent = this.value + ' g';
+});
+document.getElementById('tempSlider').addEventListener('input', function() {
+  document.getElementById('tempVal').textContent = this.value + ' °C';
+  SIM.baseTemp = parseInt(this.value);
+  updateConcentration(concVal);
+});
+document.getElementById('volSlider').addEventListener('input', function() {
+  document.getElementById('volVal').textContent = this.value + ' mL';
+});
+document.getElementById('areaSlider').addEventListener('input', function() {
+  document.getElementById('areaVal').textContent = this.value + ' %';
+  updateConcentration(concVal);
+});
+
+// ─── EXPERIMENT ──────────────────────────────────────────
+function startExperiment() {
+  if (SIM.running) return;
+  
+  SIM.running = true;
+  SIM.elapsed = 0;
+  SIM.tempHistory = [];
+  SIM.peakReached = false;
+  SIM.peakTime = 0;
+  SIM.maxTemp = 0;
+  SIM.baseTemp = parseInt(document.getElementById('tempSlider').value);
+  SIM.currentTemp = SIM.baseTemp;
+  
+  const initTemp = SIM.baseTemp;
+  const iron = parseInt(document.getElementById('ironSlider').value);
+  const area = parseInt(document.getElementById('areaSlider').value);
+  const peakMin = predictPeakTime(concVal);
+  const maxT = predictMaxTemp(concVal, iron, initTemp, area);
+  
+  document.getElementById('runBtn').textContent = '⏸ 進行中...';
+  document.getElementById('runBtn').classList.add('running');
+  document.getElementById('statusText').textContent = '執行中';
+  document.getElementById('statusDot').className = 'status-dot warning';
+  
+  // Simulate at 4x speed (each tick = 15 seconds real time → 1 min experiment)
+  SIM.timer = setInterval(() => {
+    SIM.elapsed += 15; // seconds
+    const tMin = SIM.elapsed / 60;
+    const temp = tempAtTime(tMin, initTemp, maxT, peakMin);
+    SIM.currentTemp = temp;
+    SIM.tempHistory.push({ t: SIM.elapsed, temp: temp });
+    
+    if (temp > SIM.maxTemp) {
+      SIM.maxTemp = temp;
+      SIM.peakTime = tMin;
+    }
+    
+    updateDisplays(tMin, temp, initTemp, maxT, peakMin, iron, area);
+    drawChart();
+    
+    if (SIM.elapsed >= 3600) { // 60 min max
+      endExperiment(initTemp, maxT, peakMin);
+    }
+  }, 250); // 250ms = ~4 updates/sec
+}
+
+function updateDisplays(tMin, temp, initTemp, maxT, peakMin, iron, area) {
+  const delta = temp - initTemp;
+  const maxDelta = maxT - initTemp;
+  
+  // Status bar
+  document.getElementById('statusTemp').textContent = temp.toFixed(1);
+  document.getElementById('statusTime').textContent = tMin.toFixed(1);
+  document.getElementById('statusDelta').textContent = Math.max(0, delta).toFixed(1);
+  
+  // Status dot color
+  if (temp < initTemp + 5) document.getElementById('statusDot').className = 'status-dot warning';
+  else if (temp > initTemp + 25) document.getElementById('statusDot').className = 'status-dot danger';
+  else document.getElementById('statusDot').className = 'status-dot';
+  
+  // Thermometer
+  const pct = Math.min(95, Math.max(5, ((temp - 15) / (80 - 15)) * 100));
+  document.getElementById('thermoFill').style.height = pct + '%';
+  
+  // Color based on temp
+  let fillColor;
+  if (temp < 35) fillColor = 'linear-gradient(to top, #0ea5e9, #06b6d4)';
+  else if (temp < 45) fillColor = 'linear-gradient(to top, #f59e0b, #fbbf24)';
+  else if (temp < 55) fillColor = 'linear-gradient(to top, #f97316, #f59e0b)';
+  else fillColor = 'linear-gradient(to top, #ef4444, #f97316, #fbbf24)';
+  document.getElementById('thermoFill').style.background = fillColor;
+  
+  document.getElementById('thermoTemp').textContent = temp.toFixed(1) + '°C';
+  document.getElementById('thermoTemp').style.color = temp > 50 ? '#ef4444' : temp > 37 ? '#f59e0b' : '#0ea5e9';
+  
+  const glowIntensity = Math.min(1, delta / 30);
+  document.getElementById('thermoBulb').style.boxShadow = `0 0 ${20 + glowIntensity*30}px rgba(239,68,68,${0.3 + glowIntensity*0.5})`;
+  
+  // Metrics
+  document.getElementById('metricMax').textContent = SIM.maxTemp.toFixed(1);
+  document.getElementById('metricDelta').textContent = Math.max(0, SIM.maxTemp - initTemp).toFixed(1);
+  const rateVal = ((maxT - initTemp) / peakMin).toFixed(2);
+  document.getElementById('metricRate').textContent = rateVal;
+  document.getElementById('metricPeak').textContent = peakMin.toFixed(0);
+  
+  // Phase indicators
+  const progress = tMin / 60;
+  if (tMin < peakMin * 0.3) {
+    document.getElementById('phase1bar').style.width = (tMin / (peakMin * 0.3) * 100) + '%';
+    document.getElementById('phase1desc').textContent = `升溫 ${temp.toFixed(1)}°C`;
+    document.getElementById('phase2bar').style.width = '0%';
+    document.getElementById('phase2desc').textContent = '尚未開始';
+  } else if (tMin < peakMin * 1.2) {
+    document.getElementById('phase1bar').style.width = '100%';
+    const p2 = Math.min(100, ((tMin - peakMin*0.3) / (peakMin*0.9)) * 100);
+    document.getElementById('phase2bar').style.width = p2 + '%';
+    document.getElementById('phase2desc').textContent = `峰值 ${SIM.maxTemp.toFixed(1)}°C`;
+    document.getElementById('phase3bar').style.width = '0%';
+  } else {
+    document.getElementById('phase1bar').style.width = '100%';
+    document.getElementById('phase2bar').style.width = '100%';
+    const p3 = Math.min(100, ((tMin - peakMin*1.2) / (60 - peakMin*1.2)) * 100);
+    document.getElementById('phase3bar').style.width = p3 + '%';
+    document.getElementById('phase3desc').textContent = `冷卻至 ${temp.toFixed(1)}°C`;
+  }
+}
+
+function endExperiment(initTemp, maxT, peakMin) {
+  clearInterval(SIM.timer);
+  SIM.running = false;
+  document.getElementById('runBtn').textContent = '▶ 開始';
+  document.getElementById('runBtn').classList.remove('running');
+  document.getElementById('statusText').textContent = '完成';
+  document.getElementById('statusDot').className = 'status-dot';
+}
+
+function resetExperiment() {
+  clearInterval(SIM.timer);
+  SIM.running = false;
+  SIM.elapsed = 0;
+  SIM.tempHistory = [];
+  SIM.maxTemp = 0;
+  
+  document.getElementById('runBtn').textContent = '▶ 開始';
+  document.getElementById('runBtn').classList.remove('running');
+  document.getElementById('statusText').textContent = '待機';
+  document.getElementById('statusDot').className = 'status-dot';
+  document.getElementById('statusTemp').textContent = document.getElementById('tempSlider').value + '.0';
+  document.getElementById('statusTime').textContent = '0';
+  document.getElementById('statusDelta').textContent = '0.0';
+  
+  document.getElementById('thermoFill').style.height = '10%';
+  document.getElementById('thermoFill').style.background = 'linear-gradient(to top, #ef4444, #f59e0b, #fbbf24)';
+  document.getElementById('thermoTemp').textContent = document.getElementById('tempSlider').value + '.0°C';
+  
+  document.getElementById('metricMax').textContent = '—';
+  document.getElementById('metricDelta').textContent = '—';
+  document.getElementById('metricRate').textContent = '—';
+  document.getElementById('metricPeak').textContent = '—';
+  
+  ['phase1bar','phase2bar','phase3bar'].forEach(id => document.getElementById(id).style.width = '0%');
+  document.getElementById('phase1desc').textContent = '等待啟動';
+  document.getElementById('phase2desc').textContent = '等待啟動';
+  document.getElementById('phase3desc').textContent = '等待啟動';
+  
+  drawChart();
+}
+
+// ─── RECORD ──────────────────────────────────────────────
+function recordResult() {
+  const initTemp = parseInt(document.getElementById('tempSlider').value);
+  const iron = parseInt(document.getElementById('ironSlider').value);
+  const area = parseInt(document.getElementById('areaSlider').value);
+  const maxT = predictMaxTemp(concVal, iron, initTemp, area);
+  const peakMin = predictPeakTime(concVal);
+  const delta = maxT - initTemp;
+  const rate = (delta / peakMin).toFixed(2);
+  
+  SIM.records.push({
+    conc: concVal,
+    iron: iron,
+    initTemp: initTemp,
+    maxTemp: maxT.toFixed(1),
+    delta: delta.toFixed(1),
+    rate: rate,
+    peakMin: peakMin
+  });
+  
+  renderTable();
+}
+
+function renderTable() {
+  const tbody = document.getElementById('tableBody');
+  const maxDelta = Math.max(...SIM.records.map(r => parseFloat(r.delta)));
+  
+  if (SIM.records.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="9" class="empty-state">尚無實驗記錄</td></tr>';
+    document.getElementById('recordCount').textContent = '0 筆';
+    return;
+  }
+  
+  document.getElementById('recordCount').textContent = SIM.records.length + ' 筆';
+  
+  tbody.innerHTML = SIM.records.map((r, i) => {
+    const barWidth = maxDelta > 0 ? Math.round((r.delta / maxDelta) * 100) : 0;
+    return `
+      <tr>
+        <td>${i+1}</td>
+        <td class="td-conc">${r.conc}%</td>
+        <td>${r.iron}</td>
+        <td>${r.initTemp}</td>
+        <td class="td-temp">${r.maxTemp}</td>
+        <td class="td-delta">+${r.delta}</td>
+        <td>${r.rate}</td>
+        <td>${r.peakMin}</td>
+        <td class="td-bar"><div class="bar-fill" style="width:${barWidth}%"></div></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function clearRecords() {
+  SIM.records = [];
+  renderTable();
+}
+
+// ─── INIT ─────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  initChart();
+  updateConcentration(0);
+  
+  window.addEventListener('resize', () => {
+    initChart();
+  });
+});
+</script>
+</body>
+</html>

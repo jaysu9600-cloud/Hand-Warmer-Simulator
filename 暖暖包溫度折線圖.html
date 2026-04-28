@@ -1,0 +1,141 @@
+
+<style>
+  #chartWrap { padding: 12px 0; }
+  canvas { max-width: 100%; }
+  .legend-note { font-size: 12px; color: var(--color-text-secondary); margin-top: 8px; text-align: center; }
+  .phase-label { font-size: 11px; }
+</style>
+<div id="chartWrap">
+  <canvas id="myChart" height="320"></canvas>
+  <p class="legend-note">15% 食鹽水：顯示三組平均值 ± 標準差（陰影區間）；10% 與 20% 各一組實測值</p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const labels = ['起始','鹽水 3min','鹽水 6min','鹽水 9min','木炭 3min','木炭 6min','木炭 9min',null,'H₂O₂ 1min','H₂O₂ 2min','H₂O₂ 3min'];
+
+const p10 = [26, 32.5, 33.5, 34.0, 34.5, 34.5, 34.0, null, 45.0, 40.0, 38.0];
+const p20 = [26, 31.5, 32.0, 32.0, 33.5, 33.0, 32.5, null, 48.0, 42.0, 39.0];
+const p15mean = [26, 31.83, 32.5, 33.33, 33.0, 33.67, 33.83, null, 46.5, 41.17, 38.5];
+const p15std  = [0,  0.29,  0.5,  0.58,  0.5,  0.29,  0.29,  null, 0.5,  0.29,  0.5];
+const p15upper = p15mean.map((v,i) => v == null ? null : v + p15std[i]);
+const p15lower = p15mean.map((v,i) => v == null ? null : v - p15std[i]);
+
+const ctx = document.getElementById('myChart').getContext('2d');
+
+const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+const gridColor = dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
+const tickColor = dark ? '#9c9a92' : '#5a5a56';
+const labelColor = dark ? '#c2c0b6' : '#3d3d3a';
+
+new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels,
+    datasets: [
+      {
+        label: '10% 食鹽水',
+        data: p10,
+        borderColor: '#1D9E75',
+        backgroundColor: '#1D9E75',
+        borderWidth: 2.5,
+        pointRadius: 5,
+        pointHoverRadius: 7,
+        tension: 0.3,
+        spanGaps: false
+      },
+      {
+        label: '15% 食鹽水（平均）',
+        data: p15mean,
+        borderColor: '#534AB7',
+        backgroundColor: '#534AB7',
+        borderWidth: 2.5,
+        pointRadius: 5,
+        pointHoverRadius: 7,
+        tension: 0.3,
+        spanGaps: false
+      },
+      {
+        label: '15% 上界（+1 SD）',
+        data: p15upper,
+        borderColor: 'transparent',
+        backgroundColor: 'rgba(83,74,183,0.15)',
+        borderWidth: 0,
+        pointRadius: 0,
+        fill: '+1',
+        tension: 0.3,
+        spanGaps: false
+      },
+      {
+        label: '15% 下界（−1 SD）',
+        data: p15lower,
+        borderColor: 'rgba(83,74,183,0.25)',
+        borderDash: [4,3],
+        borderWidth: 1,
+        backgroundColor: 'rgba(83,74,183,0.15)',
+        pointRadius: 0,
+        fill: false,
+        tension: 0.3,
+        spanGaps: false
+      },
+      {
+        label: '20% 食鹽水',
+        data: p20,
+        borderColor: '#BA7517',
+        backgroundColor: '#BA7517',
+        borderWidth: 2.5,
+        pointRadius: 5,
+        pointHoverRadius: 7,
+        tension: 0.3,
+        spanGaps: false
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: {
+        labels: {
+          color: labelColor,
+          font: { size: 12 },
+          filter: item => !item.text.includes('上界') && !item.text.includes('下界')
+        }
+      },
+      tooltip: {
+        callbacks: {
+          label: ctx => {
+            if (ctx.dataset.label.includes('上界') || ctx.dataset.label.includes('下界')) return null;
+            const v = ctx.parsed.y;
+            if (v == null) return null;
+            const label = ctx.dataset.label;
+            if (label.includes('15%') && !label.includes('上') && !label.includes('下')) {
+              const idx = ctx.dataIndex;
+              const sd = p15std[idx];
+              return `${label}: ${v.toFixed(2)} ℃ (±${sd} SD)`;
+            }
+            return `${label}: ${v} ℃`;
+          }
+        }
+      },
+      annotation: {}
+    },
+    scales: {
+      x: {
+        ticks: {
+          color: tickColor,
+          font: { size: 11 },
+          callback: (val, i) => labels[i] || ''
+        },
+        grid: { color: gridColor }
+      },
+      y: {
+        title: { display: true, text: '溫度 (℃)', color: labelColor, font: { size: 13 } },
+        ticks: { color: tickColor },
+        grid: { color: gridColor },
+        min: 24,
+        max: 52
+      }
+    }
+  }
+});
+</script>
